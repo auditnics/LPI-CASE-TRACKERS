@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LPI Case Tracker | Dynamic Colors</title>
+    <style>
+        :root { 
+            --p1-blue: #3498db; --p2-purple: #9b59b6; --p3-orange: #e67e22; 
+            --p4-yellow: #f1c40f; --p5-green: #27ae60; --lp-blue: #1a2a3a; 
+            --lp-gray: #7f8c8d; --step-inactive: #dfe6e9;
+        }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: #f4f7f9; }
+        
+        #auth-gate { position: fixed; inset: 0; background: var(--lp-blue); z-index: 2000; display: flex; justify-content: center; align-items: center; }
+        .gate-card { background: white; padding: 40px; border-radius: 15px; text-align: center; width: 320px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+
+        .wrapper { width: 100%; max-width: 900px; margin: 0 auto; padding: 20px; box-sizing: border-box; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px; position: relative; border: 1px solid #e1e4e8; }
+        
+        /* DYNAMIC STEPPER */
+        .stepper { display: flex; justify-content: space-between; margin: 30px 0; position: relative; }
+        .stepper::before { content: ""; position: absolute; top: 15px; left: 0; width: 100%; height: 3px; background: var(--step-inactive); z-index: 1; }
+        .step { position: relative; z-index: 2; text-align: center; flex: 1; cursor: pointer; transition: 0.3s; }
+        .circle { width: 35px; height: 35px; background: var(--step-inactive); border-radius: 50%; margin: 0 auto; line-height: 35px; color: white; font-weight: bold; border: 3px solid white; transition: 0.4s; }
+        .label { font-size: 10px; color: #7f8c8d; margin-top: 8px; font-weight: bold; text-transform: uppercase; }
+        
+        /* Colored states - Triggered when step has data */
+        .has-data[data-step="1"] .circle { background: var(--p1-blue) !important; }
+        .has-data[data-step="2"] .circle { background: var(--p2-purple) !important; }
+        .has-data[data-step="3"] .circle { background: var(--p3-orange) !important; }
+        .has-data[data-step="4"] .circle { background: var(--p4-yellow) !important; }
+        .has-data[data-step="5"] .circle { background: var(--p5-green) !important; }
+
+        /* Focus state - Scaled up */
+        .step.active .circle { transform: scale(1.3); box-shadow: 0 0 15px rgba(0,0,0,0.2); border-color: #333; }
+        .step.active .label { color: #333; }
+
+        .status-badge { position: absolute; top: 20px; right: 20px; padding: 8px 15px; border-radius: 20px; font-size: 11px; font-weight: bold; color: white; text-transform: uppercase; }
+        select, input, textarea { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #ddd; margin-top: 5px; box-sizing: border-box; font-family: inherit; }
+        .hidden { display: none; }
+        .bg-pending { background: var(--p3-orange); } .bg-active { background: var(--p1-blue); } .bg-closed { background: var(--p5-green); }
+        button { cursor: pointer; transition: 0.2s; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="auth-gate">
+    <div class="gate-card">
+        <h2>LPI SYSTEM</h2>
+        <input type="password" id="sysPass" placeholder="Password" onkeypress="handleEnter(event, login)">
+        <button onclick="login()" style="width:100%; margin-top:15px; padding:12px; background:var(--p1-blue); color:white; border:none; border-radius:8px;">SIGN IN</button>
+    </div>
+</div>
+
+<div class="wrapper" id="main-app" style="display:none;">
+    <div class="card" style="text-align: center; border-top: 6px solid var(--lp-blue);">
+        <h2>Case Management</h2>
+        <button onclick="showView('tracker')" style="padding:10px 20px; background:var(--p3-orange); color:white; border:none; border-radius:6px;">TRACKER</button>
+        <button onclick="checkAdmin()" style="padding:10px 20px; background:var(--lp-blue); color:white; border:none; border-radius:6px;">ADMIN</button>
+    </div>
+
+    <div id="trackerView">
+        <div class="card" style="text-align: center;">
+            <input type="text" id="ticketInput" placeholder="Case ID..." onkeypress="handleEnter(event, findTicket)">
+            <button onclick="findTicket()" style="padding:10px 20px; background:var(--p1-blue); color:white; border:none; border-radius:6px; margin-top:10px;">SEARCH</button>
+        </div>
+        <div id="statusDisplay" class="card hidden">
+            <div id="trackerBadge" class="status-badge"></div>
+            <h2 id="dispID" style="text-align: center;"></h2>
+            
+            <div class="stepper">
+                <div class="step" data-step="1" id="st1" onclick="showStepDetails(1)"><div class="circle">1</div><div class="label">Received</div></div>
+                <div class="step" data-step="2" id="st2" onclick="showStepDetails(2)"><div class="circle">2</div><div class="label">Endorsed</div></div>
+                <div class="step" data-step="3" id="st3" onclick="showStepDetails(3)"><div class="circle">3</div><div class="label">Action</div></div>
+                <div class="step" data-step="4" id="st4" onclick="showStepDetails(4)"><div class="circle">4</div><div class="label">Progress</div></div>
+                <div class="step" data-step="5" id="st5" onclick="showStepDetails(5)"><div class="circle">5</div><div class="label">Closed</div></div>
+            </div>
+
+            <div id="phaseBox" style="padding:20px; background:#fdfdfd; border-radius:8px; border:1px solid #eee; min-height: 50px; line-height: 1.6;"></div>
+            <div id="trackerTimestamps" style="font-size: 10px; color:#999; margin-top:15px;"></div>
+        </div>
+    </div>
+
+    <div id="adminView" class="hidden">
+        <div class="card">
+            <button onclick="createNew()" style="background:var(--p5-green); color:white; border:none; padding:8px 15px; border-radius:5px; float:right;">+ NEW CASE</button>
+            <h3>Database</h3>
+            <table style="width:100%; border-collapse: collapse; margin-top:10px;">
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+
+        <div id="editor" class="card hidden" style="border-top: 6px solid var(--p5-green);">
+            <h3>Edit Case: <span id="editID"></span></h3>
+            <div onkeypress="handleEnter(event, save)">
+                <p><b>Phase 1: Date Received</b><input type="date" id="editDateRec"></p>
+                <p><b>Phase 2: Endorsement</b><select id="dropP2"><option value="">-- Select --</option><option value="Endorsed to HR">Endorsed to HR</option><option value="Endorsed to Quality">Endorsed to Quality</option><option value="Endorsed to Management">Endorsed to Management</option></select></p>
+                <p><b>Phase 3: Action Taken</b><select id="dropP3"><option value="">-- Select --</option><option value="NTE Issued">NTE Issued</option><option value="Coaching in progress">Coaching</option><option value="CAR Issued">CAR Issued</option><option value="Strike Monitoring">Strike Monitoring</option><option value="To Do's in progress">To Do's in progress</option></select><textarea id="textP3"></textarea></p>
+                <p><b>Phase 4: Accomplishments</b><select id="dropP4"><option value="">-- Select --</option><option value="To do's - Incomplete">Pending To Do's</option><option value="Coaching - Not Proceed">Refuse to Attend Coaching</option><option value="CAR - Refusal">Refuse to Accept CAR</option><option value="To Do's - Done">Done To Do's</option><option value="CAR - For Accomplishment">Pending CAR</option><option value="CAR - Done">Done CAR</option></select><textarea id="textP4"></textarea></p>
+                <p><b>Phase 5: Resolution</b><select id="dropP5"><option value="">-- Select Resolution --</option><option value="Case Closed - Validated">✅ Validated</option><option value="Case Closed - Dismissed">❌ Dismissed</option><option value="Case Closed - Cancelled">❌ Cancelled</option><option value="Case Closed - NOD Served">❌ NOD Served</option></select><textarea id="textP5"></textarea></p>
+                <button onclick="save()" style="width:100%; padding:15px; background:var(--p5-green); color:white; border:none; border-radius:8px; margin-top:20px;">SAVE CHANGES</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const LOGIN_PASS = "LPI2026", ADMIN_PASS = "ADMIN2026";
+    let isAdminAuth = false, db = JSON.parse(localStorage.getItem('LPI_DYNAMIC_COLOR_DB')) || {};
+    let curId = null;
+
+    function handleEnter(e, func) { if(e.key === 'Enter') { e.preventDefault(); func(); } }
+    function login() { if(document.getElementById('sysPass').value === LOGIN_PASS) { document.getElementById('auth-gate').style.display='none'; document.getElementById('main-app').style.display='block'; } else alert("Denied"); }
+    function checkAdmin() { if(isAdminAuth) showView('admin'); else if(prompt("Admin Access:") === ADMIN_PASS) { isAdminAuth = true; showView('admin'); } }
+    function showView(v) { document.getElementById('trackerView').classList.toggle('hidden', v !== 'tracker'); document.getElementById('adminView').classList.toggle('hidden', v !== 'admin'); if(v === 'admin') render(); }
+
+    function findTicket() {
+        curId = document.getElementById('ticketInput').value;
+        if(!db[curId]) return alert("Case Not Found");
+        document.getElementById('statusDisplay').classList.remove('hidden');
+        document.getElementById('dispID').innerText = "CASE #" + curId;
+        const d = db[curId];
+        
+        // COLOR LOGIC: Add 'has-data' class if field is not empty
+        document.getElementById('st1').classList.toggle('has-data', d.dateRec !== "");
+        document.getElementById('st2').classList.toggle('has-data', d.p2 !== "");
+        document.getElementById('st3').classList.toggle('has-data', d.p3 !== "" || d.p3_notes !== "");
+        document.getElementById('st4').classList.toggle('has-data', d.p4 !== "" || d.p4_notes !== "");
+        document.getElementById('st5').classList.toggle('has-data', d.p5 !== "" || d.p5_notes !== "");
+
+        // Determine Overall Status
+        let curPhase = 1;
+        if(d.p5) curPhase=5; else if(d.p4) curPhase=4; else if(d.p3) curPhase=3; else if(d.p2) curPhase=2;
+        
+        const badge = document.getElementById('trackerBadge');
+        if(d.p5) { badge.innerText="CLOSED"; badge.className="status-badge bg-closed"; }
+        else if(d.p2 || d.p3 || d.p4) { badge.innerText="ACTIVE"; badge.className="status-badge bg-active"; }
+        else { badge.innerText="PENDING"; badge.className="status-badge bg-pending"; }
+
+        showStepDetails(curPhase);
+        document.getElementById('trackerTimestamps').innerHTML = `Received: ${d.dateRec} | Last Mod: ${d.lastMod}`;
+    }
+
+    function showStepDetails(p) {
+        if(!db[curId]) return;
+        document.querySelectorAll('.step').forEach(el => el.classList.remove('active'));
+        document.getElementById('st'+p).classList.add('active');
+        const d = db[curId];
+        let h = "";
+        if(p==1) h = `<b>Phase 1 Received:</b> ${d.dateRec || 'No Data'}`;
+        if(p==2) h = `<b>Phase 2 Endorsement:</b> ${d.p2 || 'No Data'}`;
+        if(p==3) h = `<b>Phase 3 Action:</b> ${d.p3 || 'No Data'}<br>${d.p3_notes || ''}`;
+        if(p==4) h = `<b>Phase 4 Progress:</b> ${d.p4 || 'No Data'}<br>${d.p4_notes || ''}`;
+        if(p==5) h = `<b>Phase 5 Resolution:</b> ${d.p5 || 'No Data'}<br>${d.p5_notes || ''}`;
+        document.getElementById('phaseBox').innerHTML = h;
+    }
+
+    function render() {
+        const b = document.getElementById('tableBody'); b.innerHTML = '';
+        Object.keys(db).forEach(id => {
+            const d = db[id];
+            const t = d.p5 ? 'CLOSED' : (d.p2 ? 'ACTIVE' : 'PENDING');
+            const c = d.p5 ? 'bg-closed' : (d.p2 ? 'bg-active' : 'bg-pending');
+            b.innerHTML += `<tr style="border-bottom:1px solid #eee;"><td><b>${id}</b></td><td><span class="status-badge ${c}" style="position:static; padding:4px 8px;">${t}</span></td><td><button onclick="openEdit('${id}')">Edit</button></td></tr>`;
+        });
+    }
+
+    function openEdit(id) {
+        curId = id; document.getElementById('editID').innerText = id;
+        const d = db[id];
+        document.getElementById('editDateRec').value = d.dateRec || "";
+        document.getElementById('dropP2').value = d.p2 || "";
+        document.getElementById('dropP3').value = d.p3 || ""; document.getElementById('textP3').value = d.p3_notes || "";
+        document.getElementById('dropP4').value = d.p4 || ""; document.getElementById('textP4').value = d.p4_notes || "";
+        document.getElementById('dropP5').value = d.p5 || ""; document.getElementById('textP5').value = d.p5_notes || "";
+        document.getElementById('editor').classList.remove('hidden');
+    }
+
+    function save() {
+        db[curId] = {
+            dateRec: document.getElementById('editDateRec').value, lastMod: new Date().toLocaleString(),
+            p2: document.getElementById('dropP2').value,
+            p3: document.getElementById('dropP3').value, p3_notes: document.getElementById('textP3').value,
+            p4: document.getElementById('dropP4').value, p4_notes: document.getElementById('textP4').value,
+            p5: document.getElementById('dropP5').value, p5_notes: document.getElementById('textP5').value
+        };
+        localStorage.setItem('LPI_DYNAMIC_COLOR_DB', JSON.stringify(db));
+        alert("Saved!"); document.getElementById('editor').classList.add('hidden'); render();
+    }
+
+    function createNew() { let id = prompt("Case ID:"); if(id) { db[id] = {dateRec:"", p2:"", p3:"", p3_notes:"", p4:"", p4_notes:"", p5:"", p5_notes:""}; render(); openEdit(id); } }
+</script>
+</body>
+</html>
